@@ -16,6 +16,16 @@ FetchContent_MakeAvailable(lodepng)
 add_library(lodepng STATIC ${lodepng_SOURCE_DIR}/lodepng.cpp)
 target_include_directories(lodepng PUBLIC ${lodepng_SOURCE_DIR})
 
+# stb_image_write/stb_image write and read our JPEG files. Header-only, so no sources to build.
+FetchContent_Declare(
+  stb
+  GIT_REPOSITORY https://github.com/nothings/stb.git
+  GIT_TAG        f0569113c93ad095470c54bf34a17b36646bbbb
+)
+FetchContent_MakeAvailable(stb)
+add_library(stb_image_write INTERFACE)
+target_include_directories(stb_image_write INTERFACE ${stb_SOURCE_DIR})
+
 add_library(raytracer_core
     src/math/vector.cpp
     src/colour/colour.cpp
@@ -29,9 +39,10 @@ add_library(raytracer_core
     src/render/trace.cpp
     src/image/image.cpp
     src/output/png_saver.cpp
+    src/output/jpeg_saver.cpp
 )
 target_include_directories(raytracer_core PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(raytracer_core PRIVATE lodepng)
+target_link_libraries(raytracer_core PRIVATE lodepng stb_image_write)
 
 add_executable(raytracer src/main.cpp)
 target_link_libraries(raytracer PRIVATE raytracer_core)
