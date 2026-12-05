@@ -1,4 +1,6 @@
 build/
 node_modules/
 image.png
+image.jpg
 test_png_saver.png
+test_jpeg_saver.jpg
