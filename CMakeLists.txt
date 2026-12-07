@@ -40,6 +40,8 @@ add_library(raytracer_core
     src/image/image.cpp
     src/output/png_saver.cpp
     src/output/jpeg_saver.cpp
+    src/io/obj_loader.cpp
+    src/geometry/mesh.cpp
 )
 target_include_directories(raytracer_core PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(raytracer_core PRIVATE lodepng stb_image_write)
