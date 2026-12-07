@@ -26,6 +26,14 @@ FetchContent_MakeAvailable(stb)
 add_library(stb_image_write INTERFACE)
 target_include_directories(stb_image_write INTERFACE ${stb_SOURCE_DIR})
 
+# nlohmann/json reads our scene files. Header-only, and it has releases, so we pin a version tag.
+FetchContent_Declare(
+  nlohmann_json
+  GIT_REPOSITORY https://github.com/nlohmann/json.git
+  GIT_TAG        v3.11.3
+)
+FetchContent_MakeAvailable(nlohmann_json)
+
 add_library(raytracer_core
     src/math/vector.cpp
     src/colour/colour.cpp
@@ -40,9 +48,10 @@ add_library(raytracer_core
     src/image/image.cpp
     src/output/png_saver.cpp
     src/output/jpeg_saver.cpp
+    src/io/scene_loader.cpp
 )
 target_include_directories(raytracer_core PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(raytracer_core PRIVATE lodepng stb_image_write)
+target_link_libraries(raytracer_core PRIVATE lodepng stb_image_write nlohmann_json::nlohmann_json)
 
 add_executable(raytracer src/main.cpp)
 target_link_libraries(raytracer PRIVATE raytracer_core)
