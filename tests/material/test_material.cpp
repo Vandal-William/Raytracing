@@ -36,3 +36,15 @@ TEST_CASE("a surface facing away from the light is black, not negative", "[mater
 
     requireColoursEqual(colour, Colour(0, 0, 0));
 }
+
+TEST_CASE("a material defaults to no reflectivity", "[material]") {
+    Material material(Colour(1, 0.5, 0));
+
+    REQUIRE(material.reflectivity() == 0.0);
+}
+
+TEST_CASE("a material keeps the reflectivity it was given", "[material]") {
+    Material material(Colour(1, 0.5, 0), 0.3);
+
+    REQUIRE(material.reflectivity() == 0.3);
+}

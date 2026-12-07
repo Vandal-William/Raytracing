@@ -56,3 +56,19 @@ TEST_CASE("a ray that misses every shape hits nothing", "[scene]") {
 
     REQUIRE_FALSE(scene.nearestHit(ray).has_value());
 }
+
+TEST_CASE("a scene defaults to a black background, no ambient light, and no reflections", "[scene]") {
+    Scene scene(Vector(0, 0, -1));
+
+    requireColoursEqual(scene.background(), Colour(0, 0, 0));
+    REQUIRE(scene.ambient() == 0.0);
+    REQUIRE(scene.maxReflections() == 0);
+}
+
+TEST_CASE("a scene keeps the background, ambient and maxReflections it was given", "[scene]") {
+    Scene scene(Vector(0, 0, -1), Colour(0.2, 0.2, 0.3), 0.1, 4);
+
+    requireColoursEqual(scene.background(), Colour(0.2, 0.2, 0.3));
+    REQUIRE(scene.ambient() == 0.1);
+    REQUIRE(scene.maxReflections() == 4);
+}
