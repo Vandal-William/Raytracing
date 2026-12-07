@@ -21,8 +21,10 @@ add_executable(raytracer_tests
   image/test_image.cpp
   output/test_png_saver.cpp
   output/test_jpeg_saver.cpp
+  geometry/test_mesh.cpp
 )
 target_include_directories(raytracer_tests PRIVATE ${CMAKE_SOURCE_DIR}/tests)
+target_compile_definitions(raytracer_tests PRIVATE FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures")
 target_link_libraries(raytracer_tests PRIVATE raytracer_core lodepng stb_image_write Catch2::Catch2WithMain)
 
 list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
