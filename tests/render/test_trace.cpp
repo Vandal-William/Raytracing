@@ -63,3 +63,39 @@ TEST_CASE("an object between a hit point and the light darkens it, but not to bl
 
     requireColoursEqual(trace(ray, scene), Colour(0.2, 0.2, 0.2));
 }
+
+// A mirror facing the camera at z = 1 bounces the ray (0,0,-1)->(0,0,1) straight back
+// (R = D - 2(D.N)N with D = (0,0,1), N = (0,0,-1) gives R = (0,0,-1)), through a red
+// sphere at z = -6, r = 5. That sphere's near surface, hit at (0,0,-1), faces the mirror
+// (normal (0,0,1)); any light with a positive z component needed to reach it must cross
+// the infinite mirror plane first, so it is always in shadow here and lit only by
+// ambient: 0.5 * (1,0,0) = (0.5,0,0).
+TEST_CASE("a perfect mirror gives exactly what its reflected ray sees", "[trace]") {
+    Scene scene(Vector(0.6, 0, 0.8), Colour(0, 0, 0), 0.5, 2);
+    scene.add(std::make_unique<Plane>(Vector(0, 0, 1), Vector(0, 0, -1), Material(Colour(0, 1, 0), 1.0)));
+    scene.add(std::make_unique<Sphere>(Vector(0, 0, -6), 5, Material(Colour(1, 0, 0))));
+    Ray ray(Vector(0, 0, -1), Vector(0, 0, 1));
+
+    requireColoursEqual(trace(ray, scene), Colour(0.5, 0, 0));
+}
+
+// Same scene, but the mirror's reflectivity is 0.3: its own local shading is black (its
+// normal (0,0,-1) faces away from the light, not shadowed, just grazed), so the result is
+// purely the 0.3 share of the reflected (0.5,0,0): 0.7*(0,0,0) + 0.3*(0.5,0,0) = (0.15,0,0).
+TEST_CASE("an intermediate reflectivity mixes local shading with the reflection", "[trace]") {
+    Scene scene(Vector(0.6, 0, 0.8), Colour(0, 0, 0), 0.5, 2);
+    scene.add(std::make_unique<Plane>(Vector(0, 0, 1), Vector(0, 0, -1), Material(Colour(0, 1, 0), 0.3)));
+    scene.add(std::make_unique<Sphere>(Vector(0, 0, -6), 5, Material(Colour(1, 0, 0))));
+    Ray ray(Vector(0, 0, -1), Vector(0, 0, 1));
+
+    requireColoursEqual(trace(ray, scene), Colour(0.15, 0, 0));
+}
+
+TEST_CASE("a mirror past maxReflections gives the background instead of bouncing further", "[trace]") {
+    Scene scene(Vector(0.6, 0, 0.8), Colour(0.2, 0.3, 0.4), 0.5, 0);
+    scene.add(std::make_unique<Plane>(Vector(0, 0, 1), Vector(0, 0, -1), Material(Colour(0, 1, 0), 1.0)));
+    scene.add(std::make_unique<Sphere>(Vector(0, 0, -6), 5, Material(Colour(1, 0, 0))));
+    Ray ray(Vector(0, 0, -1), Vector(0, 0, 1));
+
+    requireColoursEqual(trace(ray, scene), Colour(0.2, 0.3, 0.4));
+}

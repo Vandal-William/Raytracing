@@ -4,4 +4,5 @@
 #include "geometry/ray.h"
 #include "scene/scene.h"
 
-Colour trace(const Ray& ray, const Scene& scene);
+// depth counts bounces off mirrors so far; existing callers that pass none get 0.
+Colour trace(const Ray& ray, const Scene& scene, int depth = 0);
