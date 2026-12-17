@@ -109,6 +109,26 @@ TEST_CASE("a scene file's sphere is placed, sized and coloured", "[scene_loader]
     requireColoursEqual(hit->material.colour(), Colour(1, 0, 0));
 }
 
+TEST_CASE("a scene file's sphere carries its reflectivity", "[scene_loader]") {
+    TemporaryFile file("test_scene_reflectivity.json", sceneJson);
+
+    LoadedScene loaded = loadScene(file.path());
+
+    std::optional<Hit> hit = loaded.scene.nearestHit(Ray(Vector(0, 0, -1), Vector(0, 0, 1)));
+    REQUIRE(hit.has_value());
+    REQUIRE_THAT(hit->material.reflectivity(), WithinAbs(0.6, tolerance));
+}
+
+TEST_CASE("a scene file's background, ambient and reflections reach the scene", "[scene_loader]") {
+    TemporaryFile file("test_scene_rendering_rules.json", sceneJson);
+
+    LoadedScene loaded = loadScene(file.path());
+
+    requireColoursEqual(loaded.scene.background(), Colour(0.45, 0.62, 0.85));
+    REQUIRE_THAT(loaded.scene.ambient(), WithinAbs(0.1, tolerance));
+    REQUIRE(loaded.scene.maxReflections() == 4);
+}
+
 // The ray straight down from y = 0 reaches the floor at y = -5, so t = 5, and the floor faces up.
 TEST_CASE("a scene file's plane is placed, turned and coloured", "[scene_loader]") {
     TemporaryFile file("test_scene_plane.json", sceneJson);

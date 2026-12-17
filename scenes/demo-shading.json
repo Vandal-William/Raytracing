@@ -1,0 +1,28 @@
+{
+  "image": { "width": 400, "height": 300 },
+  "camera": { "eye": { "x": 0, "y": 0, "z": -1 }, "screenCentre": { "x": 0, "y": 0, "z": 0 }, "screenWidth": 2 },
+  "reflections": 3,
+  "ambient": 0.15,
+  "background": { "r": 0.53, "g": 0.81, "b": 0.92 },
+  "sun": { "direction": { "x": 1, "y": -1, "z": 1 } },
+  "objects": [
+    {
+      "type": "sphere",
+      "position": { "x": -3, "y": -1, "z": 9 },
+      "radius": 4,
+      "material": { "colour": { "r": 1, "g": 0, "b": 0 }, "reflectivity": 0 }
+    },
+    {
+      "type": "plane",
+      "position": { "x": 0, "y": -5, "z": 0 },
+      "normal": { "x": 0, "y": 1, "z": 0 },
+      "material": { "colour": { "r": 0.8, "g": 0.8, "b": 0.8 }, "reflectivity": 0 }
+    },
+    {
+      "type": "sphere",
+      "position": { "x": 4, "y": -3, "z": 7 },
+      "radius": 2,
+      "material": { "colour": { "r": 1, "g": 1, "b": 1 }, "reflectivity": 1 }
+    }
+  ]
+}

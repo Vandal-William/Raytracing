@@ -51,13 +51,9 @@ Material material(const Json& object, const std::string& where) {
     const std::string here = where + ".material";
 
     Colour materialColour = colour(value, "colour", here);
+    double reflectivity = number(value, "reflectivity", here);
 
-    // The client's materials carry a reflectivity, and we read it here so a missing or non-numeric
-    // one is still an error. Material takes only a colour until Lot A widens its constructor to
-    // Material(colour, reflectivity); passing it then is a one-argument change at this line.
-    (void)number(value, "reflectivity", here);
-
-    return Material(materialColour);
+    return Material(materialColour, reflectivity);
 }
 
 std::unique_ptr<Shape> shape(const Json& object, const std::string& where) {
@@ -115,13 +111,11 @@ LoadedScene loadScene(const std::string& path) {
     Vector sunDirection = vector(field(data, "sun", "the scene"), "direction", "sun");
     Vector toLight = (-1.0 * sunDirection).normalised();
 
-    // Read so a missing one is an error. Scene takes only toLight until Lot A widens its constructor
-    // to Scene(toLight, background, ambient, maxReflections); passing these is then a change here.
-    (void)colour(data, "background", "the scene");
-    (void)number(data, "ambient", "the scene");
-    (void)number(data, "reflections", "the scene");
+    Colour background = colour(data, "background", "the scene");
+    double ambient = number(data, "ambient", "the scene");
+    int maxReflections = static_cast<int>(number(data, "reflections", "the scene"));
 
-    Scene scene(toLight);
+    Scene scene(toLight, background, ambient, maxReflections);
 
     const Json& objects = field(data, "objects", "the scene");
     if (!objects.is_array()) {
