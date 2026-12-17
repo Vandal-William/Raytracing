@@ -1,4 +1,4 @@
-# 7. OBJ loader supports only vertices and faces, with fan triangulation
+# 8. OBJ loader supports only vertices and faces, with fan triangulation
 
 ## Context
 
