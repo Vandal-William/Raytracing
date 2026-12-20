@@ -2,20 +2,29 @@
 
 #include <nlohmann/json.hpp>
 
+#include <filesystem>
 #include <fstream>
+#include <functional>
 #include <memory>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 
 #include "colour/colour.h"
+#include "geometry/mesh.h"
 #include "geometry/plane.h"
 #include "geometry/sphere.h"
+#include "io/obj_loader.h"
 #include "material/material.h"
 #include "math/vector.h"
 
 namespace {
 
 using Json = nlohmann::json;
+
+// Finds the model an "obj" string names, on the disk or in memory, and loads it.
+using LoadModel = std::function<std::vector<Triangle>(const std::string& obj, const Vector& position,
+                                                      const Material& material)>;
 
 // Every field the client documents is required, so a typo is an error that names the field rather
 // than a scene that quietly renders differently.
@@ -56,12 +65,16 @@ Material material(const Json& object, const std::string& where) {
     return Material(materialColour, reflectivity);
 }
 
-std::unique_ptr<Shape> shape(const Json& object, const std::string& where) {
-    const Json& typeValue = field(object, "type", where);
-    if (!typeValue.is_string()) {
-        throw std::runtime_error("scene file: " + where + ".type is not a string");
+std::string string(const Json& object, const std::string& name, const std::string& where) {
+    const Json& value = field(object, name, where);
+    if (!value.is_string()) {
+        throw std::runtime_error("scene file: " + where + "." + name + " is not a string");
     }
-    const std::string type = typeValue.get<std::string>();
+    return value.get<std::string>();
+}
+
+std::unique_ptr<Shape> shape(const Json& object, const std::string& where, const LoadModel& loadModel) {
+    const std::string type = string(object, "type", where);
 
     if (type == "sphere") {
         return std::make_unique<Sphere>(vector(object, "position", where),
@@ -72,32 +85,14 @@ std::unique_ptr<Shape> shape(const Json& object, const std::string& where) {
                                        vector(object, "normal", where), material(object, where));
     }
     if (type == "mesh") {
-        // Lot B owns src/io/obj_loader.h and src/geometry/mesh.h, which are not in the repository
-        // yet. Until they are, we refuse a mesh rather than drop it from the scene, which would
-        // render a picture missing an object with no sign that anything went wrong. The wiring is
-        // then: Mesh(loadObjAsTriangles(obj, position, material)).
-        throw std::runtime_error("scene file: " + where +
-                                 " is a \"mesh\", which this build cannot load yet "
-                                 "(waiting on src/geometry/mesh.h and src/io/obj_loader.h)");
+        return std::make_unique<Mesh>(loadModel(string(object, "obj", where),
+                                                vector(object, "position", where),
+                                                material(object, where)));
     }
     throw std::runtime_error("scene file: " + where + ".type \"" + type + "\" is not a type we know");
 }
 
-}  // namespace
-
-LoadedScene loadScene(const std::string& path) {
-    std::ifstream file(path);
-    if (!file) {
-        throw std::runtime_error("scene file: cannot open \"" + path + "\"");
-    }
-
-    Json data;
-    try {
-        data = Json::parse(file);
-    } catch (const Json::parse_error& error) {
-        throw std::runtime_error("scene file \"" + path + "\" is not valid JSON: " + error.what());
-    }
-
+LoadedScene buildScene(const Json& data, const LoadModel& loadModel) {
     const Json& imageData = field(data, "image", "the scene");
     int width = static_cast<int>(number(imageData, "width", "image"));
     int height = static_cast<int>(number(imageData, "height", "image"));
@@ -122,8 +117,49 @@ LoadedScene loadScene(const std::string& path) {
         throw std::runtime_error("scene file: \"objects\" is not an array");
     }
     for (std::size_t index = 0; index < objects.size(); ++index) {
-        scene.add(shape(objects[index], "objects[" + std::to_string(index) + "]"));
+        scene.add(shape(objects[index], "objects[" + std::to_string(index) + "]", loadModel));
     }
 
     return LoadedScene{camera, std::move(scene), width, height};
+}
+
+}  // namespace
+
+LoadedScene loadScene(const std::string& path) {
+    std::ifstream file(path);
+    if (!file) {
+        throw std::runtime_error("scene file: cannot open \"" + path + "\"");
+    }
+
+    Json data;
+    try {
+        data = Json::parse(file);
+    } catch (const Json::parse_error& error) {
+        throw std::runtime_error("scene file \"" + path + "\" is not valid JSON: " + error.what());
+    }
+
+    const std::filesystem::path folder = std::filesystem::path(path).parent_path();
+    return buildScene(data, [&](const std::string& obj, const Vector& position, const Material& material) {
+        return loadObjAsTriangles((folder / obj).string(), position, material);
+    });
+}
+
+LoadedScene loadSceneFromJson(const std::string& json,
+                              const std::map<std::string, std::vector<std::byte>>& models) {
+    Json data;
+    try {
+        data = Json::parse(json);
+    } catch (const Json::parse_error& error) {
+        throw std::runtime_error(std::string("the scene is not valid JSON: ") + error.what());
+    }
+
+    return buildScene(data, [&](const std::string& obj, const Vector& position, const Material& material) {
+        auto model = models.find(obj);
+        if (model == models.end()) {
+            throw std::runtime_error("scene: the model \"" + obj + "\" is missing");
+        }
+        const std::vector<std::byte>& bytes = model->second;
+        std::istringstream stream(std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size()));
+        return loadObjAsTriangles(stream, position, material);
+    });
 }

@@ -4,6 +4,28 @@
 #include <sstream>
 #include <stdexcept>
 
+namespace {
+
+// Finds the vertex a face's token names: "i", "i/t", "i//n" or "i/t/n", where i counts from 1, or
+// back from the last vertex read if it is negative.
+Vector vertexOf(const std::string& token, const std::vector<Vector>& vertices) {
+    int index = 0;
+    try {
+        index = std::stoi(token.substr(0, token.find('/')));
+    } catch (const std::logic_error&) {
+        throw std::runtime_error("OBJ file: \"" + token + "\" is not a vertex of a face");
+    }
+
+    int count = static_cast<int>(vertices.size());
+    if (index == 0 || index > count || index < -count) {
+        throw std::runtime_error("OBJ file: a face names vertex " + std::to_string(index) + ", but " +
+                                 std::to_string(count) + " are read so far");
+    }
+    return vertices[index > 0 ? index - 1 : count + index];
+}
+
+}  // namespace
+
 std::vector<Triangle> loadObjAsTriangles(const std::string& path,
                                           const Vector& position,
                                           const Material& material) {
@@ -11,7 +33,12 @@ std::vector<Triangle> loadObjAsTriangles(const std::string& path,
     if (!file.is_open()) {
         throw std::runtime_error("Cannot open OBJ file: " + path);
     }
+    return loadObjAsTriangles(file, position, material);
+}
 
+std::vector<Triangle> loadObjAsTriangles(std::istream& file,
+                                          const Vector& position,
+                                          const Material& material) {
     std::vector<Vector> vertices;
     std::vector<Triangle> triangles;
     std::string line;
@@ -23,23 +50,23 @@ std::vector<Triangle> loadObjAsTriangles(const std::string& path,
 
         if (prefix == "v") {
             double x, y, z;
-            iss >> x >> y >> z;
+            if (!(iss >> x >> y >> z)) {
+                throw std::runtime_error("OBJ file: \"" + line + "\" is not a vertex");
+            }
             vertices.emplace_back(x + position.x(), y + position.y(), z + position.z());
         } else if (prefix == "f") {
-            std::vector<int> indices;
+            std::vector<Vector> corners;
             std::string token;
             while (iss >> token) {
-                int idx = std::stoi(token.substr(0, token.find('/')));
-                indices.push_back(idx);
+                corners.push_back(vertexOf(token, vertices));
+            }
+            if (corners.size() < 3) {
+                throw std::runtime_error("OBJ file: a face has fewer than 3 vertices");
             }
 
             // Fan triangulation: vertex 0 is the pivot
-            for (size_t i = 1; i + 1 < indices.size(); ++i) {
-                triangles.emplace_back(
-                    vertices[indices[0] - 1],
-                    vertices[indices[i] - 1],
-                    vertices[indices[i + 1] - 1],
-                    material);
+            for (size_t i = 1; i + 1 < corners.size(); ++i) {
+                triangles.emplace_back(corners[0], corners[i], corners[i + 1], material);
             }
         }
     }

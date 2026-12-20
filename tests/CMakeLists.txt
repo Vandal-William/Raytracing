@@ -23,10 +23,16 @@ add_executable(raytracer_tests
   output/test_png_saver.cpp
   output/test_jpeg_saver.cpp
   geometry/test_mesh.cpp
+  encoding/test_base64.cpp
+  encoding/test_sha256.cpp
+  protocol/test_messages.cpp
+  net/test_tcp.cpp
+  worker/fake_connection.cpp
+  worker/test_worker.cpp
 )
 target_include_directories(raytracer_tests PRIVATE ${CMAKE_SOURCE_DIR}/tests)
 target_compile_definitions(raytracer_tests PRIVATE FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures")
-target_link_libraries(raytracer_tests PRIVATE raytracer_core lodepng stb_image_write Catch2::Catch2WithMain)
+target_link_libraries(raytracer_tests PRIVATE raytracer_core lodepng stb_image_write nlohmann_json::nlohmann_json Catch2::Catch2WithMain)
 
 list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
 include(Catch)

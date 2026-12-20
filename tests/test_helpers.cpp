@@ -22,3 +22,11 @@ void requireColoursEqual(const Colour& actual, const Colour& expected) {
 Ray testCameraRay() {
     return Ray(Vector(0, 0, -1), Vector(0, 0, 1));
 }
+
+std::vector<std::byte> bytesOf(const std::string& text) {
+    std::vector<std::byte> bytes;
+    for (char character : text) {
+        bytes.push_back(static_cast<std::byte>(character));
+    }
+    return bytes;
+}
