@@ -27,22 +27,21 @@ Colour trace(const Ray& ray, const Scene& scene, int depth) {
         inShadow = scene.nearestHit(shadowRay).has_value();
     }
 
-    Colour shaded = inShadow ? scene.ambient() * hit->material.colour()
-                              : hit->material.shade(hit->normal, scene.toLight());
+    // RFC part 02: colour * (ambient + n.l) + reflectivity * reflected. In shadow, only ambient is left.
+    Colour ambient = scene.ambient() * hit->material.colour();
+    Colour sunlight =
+        inShadow ? Colour(0, 0, 0) : hit->material.shade(hit->normal, scene.toLight());
+    Colour shaded(ambient.r() + sunlight.r(), ambient.g() + sunlight.g(), ambient.b() + sunlight.b());
 
     double reflectivity = hit->material.reflectivity();
-    if (reflectivity <= 0.0) {
+    if (reflectivity <= 0.0 || depth >= scene.maxReflections()) {
         return shaded;
-    }
-    if (depth >= scene.maxReflections()) {
-        return scene.background();
     }
 
     Vector reflectedDirection = ray.direction() - 2.0 * ray.direction().dot(hit->normal) * hit->normal;
     Vector reflectedOrigin = hit->point + kEpsilon * hit->normal;
     Colour reflected = trace(Ray(reflectedOrigin, reflectedDirection), scene, depth + 1);
 
-    return Colour((1.0 - reflectivity) * shaded.r() + reflectivity * reflected.r(),
-                   (1.0 - reflectivity) * shaded.g() + reflectivity * reflected.g(),
-                   (1.0 - reflectivity) * shaded.b() + reflectivity * reflected.b());
+    return Colour(shaded.r() + reflectivity * reflected.r(), shaded.g() + reflectivity * reflected.g(),
+                  shaded.b() + reflectivity * reflected.b());
 }

@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
 #include <memory>
 
 #include "colour/colour.h"
@@ -98,4 +99,35 @@ TEST_CASE("a mirror past maxReflections gives the background instead of bouncing
     Ray ray(Vector(0, 0, -1), Vector(0, 0, 1));
 
     requireColoursEqual(trace(ray, scene), Colour(0.2, 0.3, 0.4));
+}
+
+// The check pixels of the RFC's conformance scenes "shadow" and "mirror": a grey floor, 0.5, under
+// ambient 0.1 and a sky of (0.45, 0.62, 0.85). The sun gives N.L = 1.5 / sqrt(3.89).
+static Scene conformanceFloor(double reflectivity, int maxReflections) {
+    Scene scene(Vector(-1, 1.5, -0.8), Colour(0.45, 0.62, 0.85), 0.1, maxReflections);
+    scene.add(std::make_unique<Plane>(Vector(0, -1, 0), Vector(0, 1, 0),
+                                      Material(Colour(0.5, 0.5, 0.5), reflectivity)));
+    return scene;
+}
+
+static const double litFloor = 0.5 * (0.1 + 1.5 / std::sqrt(3.89));
+
+TEST_CASE("ambient adds to the sunlight on a lit surface", "[trace]") {
+    Ray ray(Vector(0, 0, -1), Vector(0, -1, 1));
+
+    requireColoursEqual(trace(ray, conformanceFloor(0, 0)), Colour(litFloor, litFloor, litFloor));
+}
+
+// The reflection is added to the surface's own colour, which is not dimmed to make room for it.
+TEST_CASE("a polished surface adds its share of the reflection to its own colour", "[trace]") {
+    Ray ray(Vector(0, 0, -1), Vector(0, -1, 1));
+
+    requireColoursEqual(trace(ray, conformanceFloor(0.5, 1)),
+                        Colour(litFloor + 0.5 * 0.45, litFloor + 0.5 * 0.62, litFloor + 0.5 * 0.85));
+}
+
+TEST_CASE("a polished surface past maxReflections keeps its own colour alone", "[trace]") {
+    Ray ray(Vector(0, 0, -1), Vector(0, -1, 1));
+
+    requireColoursEqual(trace(ray, conformanceFloor(0.5, 0)), Colour(litFloor, litFloor, litFloor));
 }
