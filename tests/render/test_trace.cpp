@@ -71,34 +71,39 @@ TEST_CASE("an object between a hit point and the light darkens it, but not to bl
 // (normal (0,0,1)); any light with a positive z component needed to reach it must cross
 // the infinite mirror plane first, so it is always in shadow here and lit only by
 // ambient: 0.5 * (1,0,0) = (0.5,0,0).
-TEST_CASE("a perfect mirror gives exactly what its reflected ray sees", "[trace]") {
+// The mirror itself faces away from the light (N.L = -0.8), so its own colour is its ambient
+// alone: 0.5 * (0,1,0) = (0,0.5,0). The reflection is added to it (RFC part 02):
+// (0,0.5,0) + 1 * (0.5,0,0) = (0.5,0.5,0).
+TEST_CASE("a perfect mirror adds all of what its reflected ray sees to its own colour", "[trace]") {
     Scene scene(Vector(0.6, 0, 0.8), Colour(0, 0, 0), 0.5, 2);
     scene.add(std::make_unique<Plane>(Vector(0, 0, 1), Vector(0, 0, -1), Material(Colour(0, 1, 0), 1.0)));
     scene.add(std::make_unique<Sphere>(Vector(0, 0, -6), 5, Material(Colour(1, 0, 0))));
     Ray ray(Vector(0, 0, -1), Vector(0, 0, 1));
 
-    requireColoursEqual(trace(ray, scene), Colour(0.5, 0, 0));
+    requireColoursEqual(trace(ray, scene), Colour(0.5, 0.5, 0));
 }
 
-// Same scene, but the mirror's reflectivity is 0.3: its own local shading is black (its
-// normal (0,0,-1) faces away from the light, not shadowed, just grazed), so the result is
-// purely the 0.3 share of the reflected (0.5,0,0): 0.7*(0,0,0) + 0.3*(0.5,0,0) = (0.15,0,0).
-TEST_CASE("an intermediate reflectivity mixes local shading with the reflection", "[trace]") {
+// Same scene, but the mirror's reflectivity is 0.3. Its own colour is still its ambient,
+// (0,0.5,0), and is not dimmed: the 0.3 share of the reflected (0.5,0,0) is added to it,
+// (0,0.5,0) + 0.3*(0.5,0,0) = (0.15,0.5,0).
+TEST_CASE("an intermediate reflectivity adds its share of the reflection to the local shading", "[trace]") {
     Scene scene(Vector(0.6, 0, 0.8), Colour(0, 0, 0), 0.5, 2);
     scene.add(std::make_unique<Plane>(Vector(0, 0, 1), Vector(0, 0, -1), Material(Colour(0, 1, 0), 0.3)));
     scene.add(std::make_unique<Sphere>(Vector(0, 0, -6), 5, Material(Colour(1, 0, 0))));
     Ray ray(Vector(0, 0, -1), Vector(0, 0, 1));
 
-    requireColoursEqual(trace(ray, scene), Colour(0.15, 0, 0));
+    requireColoursEqual(trace(ray, scene), Colour(0.15, 0.5, 0));
 }
 
-TEST_CASE("a mirror past maxReflections gives the background instead of bouncing further", "[trace]") {
+// With no bounce allowed, the mirror keeps its own colour, its ambient 0.5 * (0,1,0), and not
+// the sky's.
+TEST_CASE("a mirror past maxReflections keeps its own colour instead of bouncing further", "[trace]") {
     Scene scene(Vector(0.6, 0, 0.8), Colour(0.2, 0.3, 0.4), 0.5, 0);
     scene.add(std::make_unique<Plane>(Vector(0, 0, 1), Vector(0, 0, -1), Material(Colour(0, 1, 0), 1.0)));
     scene.add(std::make_unique<Sphere>(Vector(0, 0, -6), 5, Material(Colour(1, 0, 0))));
     Ray ray(Vector(0, 0, -1), Vector(0, 0, 1));
 
-    requireColoursEqual(trace(ray, scene), Colour(0.2, 0.3, 0.4));
+    requireColoursEqual(trace(ray, scene), Colour(0, 0.5, 0));
 }
 
 // The check pixels of the RFC's conformance scenes "shadow" and "mirror": a grey floor, 0.5, under
