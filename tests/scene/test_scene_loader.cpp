@@ -2,6 +2,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <optional>
 #include <stdexcept>
@@ -169,17 +170,48 @@ TEST_CASE("a scene file with an object type we don't know is an error", "[scene_
     REQUIRE_THROWS_AS(loadScene(file.path()), std::runtime_error);
 }
 
-// Lot B's mesh.h and obj_loader.h are not in the repository yet, so "mesh" is recognised but
-// refused, rather than quietly dropped from the scene. This test changes when that wiring lands.
-TEST_CASE("a scene file's mesh is refused until the mesh loader exists", "[scene_loader]") {
-    TemporaryFile file("test_scene_mesh.json", R"({
-      "image": { "width": 4, "height": 3 },
-      "camera": { "eye": {"x":0,"y":0,"z":-1}, "screenCentre": {"x":0,"y":0,"z":0}, "screenWidth": 1 },
-      "reflections": 0, "ambient": 0, "background": { "r": 0, "g": 0, "b": 0 },
-      "sun": { "direction": { "x": 0, "y": -1, "z": 0 } },
-      "objects": [ { "type": "mesh", "obj": "models/cube.obj", "position": {"x":0,"y":0,"z":0},
-                     "material": { "colour": {"r":1,"g":1,"b":1}, "reflectivity": 0 } } ]
-    })");
+// The fixture triangle is (0, 0, 0), (4, 0, 0), (0, 0, 4), moved here by (0, 10, 0). A ray straight
+// down from (1, 15, 1) reaches it at y = 10, so t = 5.
+static const char* meshSceneJson = R"({
+  "image": { "width": 4, "height": 3 },
+  "camera": { "eye": {"x":0,"y":0,"z":-1}, "screenCentre": {"x":0,"y":0,"z":0}, "screenWidth": 1 },
+  "reflections": 0, "ambient": 0, "background": { "r": 0, "g": 0, "b": 0 },
+  "sun": { "direction": { "x": 0, "y": -1, "z": 0 } },
+  "objects": [ { "type": "mesh", "obj": "models/shape.obj", "position": {"x":0,"y":10,"z":0},
+                 "material": { "colour": {"r":0,"g":1,"b":0}, "reflectivity": 0.5 } } ]
+})";
+
+static void requireMeshScene(const LoadedScene& loaded) {
+    std::optional<Hit> hit = loaded.scene.nearestHit(Ray(Vector(1, 15, 1), Vector(0, -1, 0)));
+    REQUIRE(hit.has_value());
+    REQUIRE_THAT(hit->t, WithinAbs(5, tolerance));
+    requireColoursEqual(hit->material.colour(), Colour(0, 1, 0));
+    REQUIRE_THAT(hit->material.reflectivity(), WithinAbs(0.5, tolerance));
+}
+
+TEST_CASE("a scene file's mesh is found from the folder of the scene file", "[scene_loader]") {
+    std::filesystem::create_directories("test_scene_mesh/models");
+    TemporaryFile model("test_scene_mesh/models/shape.obj", "v 0 0 0\nv 4 0 0\nv 0 0 4\nf 1 2 3\n");
+    TemporaryFile file("test_scene_mesh/scene.json", meshSceneJson);
+
+    requireMeshScene(loadScene(file.path()));
+}
+
+TEST_CASE("a scene file whose model is not there is an error", "[scene_loader]") {
+    TemporaryFile file("test_scene_no_model.json", meshSceneJson);
 
     REQUIRE_THROWS_AS(loadScene(file.path()), std::runtime_error);
+}
+
+TEST_CASE("a scene is loaded from memory, models included", "[scene_loader]") {
+    requireMeshScene(loadSceneFromJson(
+        meshSceneJson, {{"models/shape.obj", bytesOf("v 0 0 0\nv 4 0 0\nv 0 0 4\nf 1 2 3\n")}}));
+}
+
+TEST_CASE("a scene in memory that names a model we were not given is an error", "[scene_loader]") {
+    REQUIRE_THROWS_AS(loadSceneFromJson(meshSceneJson, {{"shape.obj", bytesOf("")}}), std::runtime_error);
+}
+
+TEST_CASE("a scene in memory that is not JSON is an error", "[scene_loader]") {
+    REQUIRE_THROWS_AS(loadSceneFromJson("{", {}), std::runtime_error);
 }
