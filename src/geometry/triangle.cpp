@@ -26,5 +26,7 @@ std::optional<Hit> Triangle::hit(const Ray& ray) const {
         return std::nullopt;
     }
 
-    return Hit{t, point, _normal, _material};
+    // Seen from behind, the triangle is lit from behind: its normal always faces the ray.
+    Vector normal = nDotD > 0.0 ? -1.0 * _normal : _normal;
+    return Hit{t, point, normal, _material};
 }

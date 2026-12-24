@@ -48,3 +48,14 @@ TEST_CASE("a triangle behind the ray's origin is missed", "[triangle]") {
 
     REQUIRE_FALSE(triangle.hit(ray).has_value());
 }
+
+// The same triangle seen from below: the side it is seen from is the side that is lit.
+TEST_CASE("a triangle's normal faces the ray, whichever side it is hit from", "[triangle]") {
+    Triangle triangle(Vector(0, 0, 0), Vector(0, 0, 4), Vector(4, 0, 0), Material(Colour(0, 1, 0)));
+    Ray ray(Vector(1, -8, 1), Vector(0, 1, 0));
+
+    std::optional<Hit> hit = triangle.hit(ray);
+
+    REQUIRE(hit.has_value());
+    requireVectorsEqual(hit->normal, Vector(0, -1, 0));
+}
